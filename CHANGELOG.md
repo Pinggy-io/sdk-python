@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.4.0
+
+Targets **libpinggy 0.4.0** (up from 0.3.1).
+
+### Highlights
+
+- **Connection timeouts**: new `Tunnel.connect_timeout_ms` and
+  `Tunnel.establish_timeout_ms` properties, in milliseconds, both
+  defaulting to `30000`. `connect_timeout_ms` limits reaching the Pinggy
+  server (TCP connect plus TLS handshake). `establish_timeout_ms` limits
+  the steps after that: session setup, authentication and the first
+  forwarding. When one expires the attempt fails and, with
+  `auto_reconnect` on, the SDK retries. They are properties only;
+  `start_tunnel()` / `start_udptunnel()` signatures are unchanged.
+- **No more hangs on a stalled connection**: libpinggy now connects to the
+  server without blocking, so a stalled handshake times out instead of
+  freezing the tunnel, and `stop()` works while a connection is still in
+  progress.
+- **No more process exits on reconnect**: a reconnect could terminate the
+  whole Python process when the server reused a forwarding ID
+  (libpinggy#86). libpinggy also no longer aborts the process on internal
+  errors.
+- **libpinggy 0.4.0**: TLS to the Pinggy server prefers post-quantum key
+  exchange, and the bundled OpenSSL is updated from 3.3.1 to 3.5.5.
+
+### Behaviour changes
+
+- `Tunnel.start(thread=True)`, `start_tunnel()` and `start_udptunnel()`
+  now raise `RuntimeError` as soon as the tunnel fails to come up for any
+  reason: connect or establish timeout, refused connection, or reconnect
+  attempts exhausted. Before, these cases waited the full 60 seconds and
+  then returned a tunnel with no URLs. libpinggy reports these failures
+  through `disconnected`, not `tunnel_failed`.
+- With `auto_reconnect` on, the same calls now return as soon as the
+  tunnel is up. Before, they always waited 60 seconds, because libpinggy
+  reports the first connection through `reconnection_completed`, not
+  `tunnel_established`. Which handler methods are called is unchanged.
+
+---
+
 ## 0.3.0
 
 Targets **libpinggy 0.3.0** (up from 0.1.6).
