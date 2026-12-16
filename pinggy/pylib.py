@@ -1015,6 +1015,45 @@ class Tunnel:
     def reconnect_interval(self, val):
         return core.pinggy_config_set_reconnect_interval(self.__configRef, val)
 
+    def __check_timeout_ms(self, val):
+        if type(val) != int:
+            raise Exception("Only integer type allowed")
+        if val <= 0 or val > 0xFFFFFFFF:
+            raise Exception("Timeout must be between 1 and 4294967295 milliseconds")
+
+    @property
+    def connect_timeout_ms(self):
+        """
+        int: Server connect timeout in milliseconds. Bounds each connection attempt from the start of the
+            TCP connect through the end of the TLS handshake. On timeout the attempt fails and, if
+            `auto_reconnect` is on, a reconnect is scheduled. Default is `30000`.
+        """
+        return core.pinggy_config_get_connect_timeout_ms(self.__configRef)
+
+    @connect_timeout_ms.setter
+    def connect_timeout_ms(self, val: int):
+        if not self.__editableConfig:
+            raise Exception("Tunnel is already connected, no modification allowed")
+        self.__check_timeout_ms(val)
+        core.pinggy_config_set_connect_timeout_ms(self.__configRef, val)
+
+    @property
+    def establish_timeout_ms(self):
+        """
+        int: Tunnel-establish timeout in milliseconds. Bounds the phase after the connection is up (TLS
+            complete) until the primary forwarding succeeds: session setup, authentication and the first
+            forwarding. On timeout the attempt fails and, if `auto_reconnect` is on, a reconnect is
+            scheduled. Default is `30000`.
+        """
+        return core.pinggy_config_get_establish_timeout_ms(self.__configRef)
+
+    @establish_timeout_ms.setter
+    def establish_timeout_ms(self, val: int):
+        if not self.__editableConfig:
+            raise Exception("Tunnel is already connected, no modification allowed")
+        self.__check_timeout_ms(val)
+        core.pinggy_config_set_establish_timeout_ms(self.__configRef, val)
+
     #////////////////////////////////
 
     @forwardings.setter

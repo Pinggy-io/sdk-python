@@ -216,6 +216,40 @@ class TestTunnelProperties(unittest.TestCase):
         self.assertEqual("", self.tunnel.localservertls)
         self.assertEqual('', self.tunnel.argument)
 
+    def _check_timeout_ms_property(self, name):
+        self.assertTrue(hasattr(self.tunnel, name))
+        # libpinggy default is 30s
+        self.assertEqual(30000, getattr(self.tunnel, name))
+        setattr(self.tunnel, name, 5000)
+        self.assertEqual(5000, getattr(self.tunnel, name))
+        setattr(self.tunnel, name, 0xFFFFFFFF)
+        self.assertEqual(0xFFFFFFFF, getattr(self.tunnel, name))
+        setattr(self.tunnel, name, 5000)
+        # Zero, negative, out-of-range and non-int values are rejected and
+        # leave the current value untouched.
+        for bad in (0, -1, 0x100000000, 1.5, "5000", True, None):
+            with self.assertRaises(Exception):
+                setattr(self.tunnel, name, bad)
+        self.assertEqual(5000, getattr(self.tunnel, name))
+        # Timeouts are not part of the tunnel argument string.
+        self.assertEqual('', self.tunnel.argument)
+
+        # No modification once the tunnel is started. Stub the worker so
+        # start() does not actually connect.
+        tunnel = Tunnel()
+        tunnel._Tunnel__start_resume = lambda: None
+        tunnel.start(thread=True, block_until_ready=False)
+        tunnel._Tunnel__thread.join()
+        with self.assertRaises(Exception):
+            setattr(tunnel, name, 1000)
+        self.assertEqual(30000, getattr(tunnel, name))
+
+    def test_connect_timeout_ms_property(self):
+        self._check_timeout_ms_property('connect_timeout_ms')
+
+    def test_establish_timeout_ms_property(self):
+        self._check_timeout_ms_property('establish_timeout_ms')
+
 class TestAfterTunnelStarted(unittest.TestCase):
     def test_testIpWhiteList(self):
         tunnel = start_tunnel(ipwhitelist="10.0.0.0/10", webdebuggerport=4300)
