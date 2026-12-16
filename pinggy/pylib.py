@@ -768,6 +768,13 @@ class Tunnel:
     def __func_disconnected(self, user_data, tunnel_ref, error, msg):
         self.__continue_polling = False
         self.__resumable = False
+        if not self.__started_event.is_set():
+            # Disconnected before the tunnel was ever established (connect or
+            # establish timeout, refused connection, reconnect attempts
+            # exhausted). Let a blocked start() fail with the reason.
+            self.tunnel_startup_messages = [error]
+            self.__started_failure_msg = error if error else "Disconnected before the tunnel was established"
+            self.__started_event.set()
         self.__eventHandler.disconnected(error)
 
     def __func_tunnel_error(self, user_data, tunnel_ref, error_no, error, recoverable):
@@ -788,6 +795,10 @@ class Tunnel:
 
     def __func_reconnection_completed(self, user_data, tunnel_ref, urls):
         self.__urls = urls
+        # With auto reconnect on, libpinggy reports even the first successful
+        # connection as reconnection_completed, not tunnel_established. The
+        # tunnel is up either way, so let a blocked start() return.
+        self.__started_event.set()
         self.__eventHandler.reconnection_completed()
 
     def __func_reconnection_failed(self, user_data, tunnel_ref, retry_cnt):
