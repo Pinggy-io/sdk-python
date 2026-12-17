@@ -216,6 +216,40 @@ class TestTunnelProperties(unittest.TestCase):
         self.assertEqual("", self.tunnel.localservertls)
         self.assertEqual('', self.tunnel.argument)
 
+    def _check_timeout_ms_property(self, name):
+        self.assertTrue(hasattr(self.tunnel, name))
+        # libpinggy default is 30s
+        self.assertEqual(30000, getattr(self.tunnel, name))
+        setattr(self.tunnel, name, 5000)
+        self.assertEqual(5000, getattr(self.tunnel, name))
+        setattr(self.tunnel, name, 0xFFFFFFFF)
+        self.assertEqual(0xFFFFFFFF, getattr(self.tunnel, name))
+        setattr(self.tunnel, name, 5000)
+        # Zero, negative, out-of-range and non-int values are rejected and
+        # leave the current value untouched.
+        for bad in (0, -1, 0x100000000, 1.5, "5000", True, None):
+            with self.assertRaises(Exception):
+                setattr(self.tunnel, name, bad)
+        self.assertEqual(5000, getattr(self.tunnel, name))
+        # Timeouts are not part of the tunnel argument string.
+        self.assertEqual('', self.tunnel.argument)
+
+        # No modification once the tunnel is started. Stub the worker so
+        # start() does not actually connect.
+        tunnel = Tunnel()
+        tunnel._Tunnel__start_resume = lambda: None
+        tunnel.start(thread=True, block_until_ready=False)
+        tunnel._Tunnel__thread.join()
+        with self.assertRaises(Exception):
+            setattr(tunnel, name, 1000)
+        self.assertEqual(30000, getattr(tunnel, name))
+
+    def test_connect_timeout_ms_property(self):
+        self._check_timeout_ms_property('connect_timeout_ms')
+
+    def test_establish_timeout_ms_property(self):
+        self._check_timeout_ms_property('establish_timeout_ms')
+
 class TestAfterTunnelStarted(unittest.TestCase):
     def test_testIpWhiteList(self):
         tunnel = start_tunnel(ipwhitelist="10.0.0.0/10", webdebuggerport=4300)
@@ -421,6 +455,53 @@ class TestStartBlockUntilReady(unittest.TestCase):
             tunnel.start(thread=True)
         self.assertIn("auth bad", str(ctx.exception))
         tunnel._Tunnel__thread.join()
+
+    def test_start_thread_raises_runtime_error_on_disconnect_before_established(self):
+        # libpinggy reports connect/establish timeouts and refused connections
+        # through `disconnected`, not `tunnel_failed`.
+        tunnel = Tunnel()
+
+        def fake_resume():
+            time.sleep(0.05)
+            tunnel._Tunnel__func_disconnected(None, 0, "Timed out while establishing the tunnel", [])
+
+        self._stub_start_resume(tunnel, fake_resume)
+        t0 = time.monotonic()
+        with self.assertRaises(RuntimeError) as ctx:
+            tunnel.start(thread=True)
+        self.assertLess(time.monotonic() - t0, 5)
+        self.assertIn("Timed out while establishing the tunnel", str(ctx.exception))
+        tunnel._Tunnel__thread.join()
+
+    def test_start_thread_returns_on_reconnection_completed(self):
+        # With auto reconnect on, libpinggy reports the first successful
+        # connection as `reconnection_completed`.
+        tunnel = Tunnel()
+
+        def fake_resume():
+            time.sleep(0.05)
+            tunnel._Tunnel__func_reconnection_completed(None, 0, ["http://t.example"])
+
+        self._stub_start_resume(tunnel, fake_resume)
+        t0 = time.monotonic()
+        tunnel.start(thread=True)
+        self.assertLess(time.monotonic() - t0, 5)
+        self.assertEqual(tunnel.urls, ["http://t.example"])
+        tunnel._Tunnel__thread.join()
+
+    def test_disconnect_after_established_is_not_a_start_failure(self):
+        tunnel = Tunnel()
+
+        def fake_resume():
+            time.sleep(0.05)
+            tunnel._Tunnel__func_tunnel_established(None, 0, ["http://t.example"])
+            tunnel._Tunnel__func_disconnected(None, 0, "Stopped by user", [])
+
+        self._stub_start_resume(tunnel, fake_resume)
+        tunnel.start(thread=True)
+        tunnel._Tunnel__thread.join()
+        self.assertEqual(tunnel.urls, ["http://t.example"])
+        self.assertIsNone(tunnel._Tunnel__started_failure_msg)
 
     def test_start_thread_block_until_ready_false_returns_immediately(self):
         tunnel = Tunnel()

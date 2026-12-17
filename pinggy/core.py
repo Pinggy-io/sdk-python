@@ -361,6 +361,16 @@ pinggy_config_set_reconnect_interval                            = __getFromCDLLI
                                                                         pinggy_void_t,
                                                                         [pinggy_ref_t, pinggy_uint16_t]
                                                                         )
+pinggy_config_set_connect_timeout_ms                            = __getFromCDLLIfSupported(
+                                                                        "pinggy_config_set_connect_timeout_ms",
+                                                                        pinggy_void_t,
+                                                                        [pinggy_ref_t, pinggy_uint32_t]
+                                                                        )
+pinggy_config_set_establish_timeout_ms                          = __getFromCDLLIfSupported(
+                                                                        "pinggy_config_set_establish_timeout_ms",
+                                                                        pinggy_void_t,
+                                                                        [pinggy_ref_t, pinggy_uint32_t]
+                                                                        )
 
 pinggy_config_set_header_manipulations                          = __getFromCDLLIfSupported(
                                                                         "pinggy_config_set_header_manipulations",
@@ -525,6 +535,16 @@ pinggy_config_get_max_reconnect_attempts                        = __getFromCDLLI
 pinggy_config_get_reconnect_interval                            = __getFromCDLLIfSupported(
                                                                         "pinggy_config_get_reconnect_interval",
                                                                         pinggy_uint16_t,
+                                                                        [pinggy_ref_t]
+                                                                        )
+pinggy_config_get_connect_timeout_ms                            = __getFromCDLLIfSupported(
+                                                                        "pinggy_config_get_connect_timeout_ms",
+                                                                        pinggy_uint32_t,
+                                                                        [pinggy_ref_t]
+                                                                        )
+pinggy_config_get_establish_timeout_ms                          = __getFromCDLLIfSupported(
+                                                                        "pinggy_config_get_establish_timeout_ms",
+                                                                        pinggy_uint32_t,
                                                                         [pinggy_ref_t]
                                                                         )
 pinggy_config_get_header_manipulations                          = __getFromCDLLIfSupported(

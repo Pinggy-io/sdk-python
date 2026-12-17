@@ -768,6 +768,13 @@ class Tunnel:
     def __func_disconnected(self, user_data, tunnel_ref, error, msg):
         self.__continue_polling = False
         self.__resumable = False
+        if not self.__started_event.is_set():
+            # Disconnected before the tunnel was ever established (connect or
+            # establish timeout, refused connection, reconnect attempts
+            # exhausted). Let a blocked start() fail with the reason.
+            self.tunnel_startup_messages = [error]
+            self.__started_failure_msg = error if error else "Disconnected before the tunnel was established"
+            self.__started_event.set()
         self.__eventHandler.disconnected(error)
 
     def __func_tunnel_error(self, user_data, tunnel_ref, error_no, error, recoverable):
@@ -788,6 +795,10 @@ class Tunnel:
 
     def __func_reconnection_completed(self, user_data, tunnel_ref, urls):
         self.__urls = urls
+        # With auto reconnect on, libpinggy reports even the first successful
+        # connection as reconnection_completed, not tunnel_established. The
+        # tunnel is up either way, so let a blocked start() return.
+        self.__started_event.set()
         self.__eventHandler.reconnection_completed()
 
     def __func_reconnection_failed(self, user_data, tunnel_ref, retry_cnt):
@@ -1014,6 +1025,45 @@ class Tunnel:
     @reconnect_interval.setter
     def reconnect_interval(self, val):
         return core.pinggy_config_set_reconnect_interval(self.__configRef, val)
+
+    def __check_timeout_ms(self, val):
+        if type(val) != int:
+            raise Exception("Only integer type allowed")
+        if val <= 0 or val > 0xFFFFFFFF:
+            raise Exception("Timeout must be between 1 and 4294967295 milliseconds")
+
+    @property
+    def connect_timeout_ms(self):
+        """
+        int: Server connect timeout in milliseconds. Bounds each connection attempt from the start of the
+            TCP connect through the end of the TLS handshake. On timeout the attempt fails and, if
+            `auto_reconnect` is on, a reconnect is scheduled. Default is `30000`.
+        """
+        return core.pinggy_config_get_connect_timeout_ms(self.__configRef)
+
+    @connect_timeout_ms.setter
+    def connect_timeout_ms(self, val: int):
+        if not self.__editableConfig:
+            raise Exception("Tunnel is already connected, no modification allowed")
+        self.__check_timeout_ms(val)
+        core.pinggy_config_set_connect_timeout_ms(self.__configRef, val)
+
+    @property
+    def establish_timeout_ms(self):
+        """
+        int: Tunnel-establish timeout in milliseconds. Bounds the phase after the connection is up (TLS
+            complete) until the primary forwarding succeeds: session setup, authentication and the first
+            forwarding. On timeout the attempt fails and, if `auto_reconnect` is on, a reconnect is
+            scheduled. Default is `30000`.
+        """
+        return core.pinggy_config_get_establish_timeout_ms(self.__configRef)
+
+    @establish_timeout_ms.setter
+    def establish_timeout_ms(self, val: int):
+        if not self.__editableConfig:
+            raise Exception("Tunnel is already connected, no modification allowed")
+        self.__check_timeout_ms(val)
+        core.pinggy_config_set_establish_timeout_ms(self.__configRef, val)
 
     #////////////////////////////////
 

@@ -1,3 +1,34 @@
+# Pinggy SDK 0.4.0
+
+Targets **libpinggy 0.4.0**. Adds connection timeouts and fixes hangs and
+process exits around connecting and reconnecting.
+
+## Highlights
+
+- **Connection timeouts.** Set `tunnel.connect_timeout_ms` to limit how
+  long reaching the Pinggy server may take, and
+  `tunnel.establish_timeout_ms` to limit setup, authentication and the
+  first forwarding after that. Both are in milliseconds and default to
+  30 seconds. With `auto_reconnect` on, a timed-out attempt is retried.
+- **No more hangs.** A stalled connection now times out instead of
+  freezing the tunnel, and `stop()` works while a connection is still in
+  progress.
+- **No more crashes on reconnect.** A reconnect could terminate the whole
+  Python process; this is fixed.
+- **`start_tunnel()` returns promptly.** If the tunnel can't come up, it
+  raises `RuntimeError` with the reason right away instead of returning an
+  empty tunnel after 60 seconds. With `autoreconnect=True` it now returns
+  as soon as the tunnel is up instead of always waiting 60 seconds.
+- **libpinggy 0.4.0.** TLS prefers post-quantum key exchange, and the
+  bundled OpenSSL is updated to 3.5.5.
+
+## Upgrading
+
+If your code called `start_tunnel()` and then checked for an empty
+`tunnel.urls` to detect failure, catch `RuntimeError` instead.
+
+---
+
 # Pinggy SDK 0.3.0
 
 Targets **libpinggy 0.3.0**. Adds HAProxy PROXY-protocol support; existing

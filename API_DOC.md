@@ -28,6 +28,7 @@ For a quick-start overview see the
   - [Local-server TLS](#local-server-tls)
   - [Web debugger](#web-debugger)
   - [Auto-reconnect](#auto-reconnect)
+  - [Connection timeouts](#connection-timeouts)
   - [Usage updates](#usage-updates)
   - [Server greeting](#server-greeting)
   - [Per-event callbacks](#per-event-callbacks)
@@ -234,6 +235,19 @@ See <https://pinggy.io/docs/advanced/live_header/> for semantics.
 | `max_reconnect_attempts` *(int)*        | Upper bound on retries. `0` means infinite.                                               |
 | `reconnect_interval` *(float, seconds)* | Delay between retries.                                                                    |
 
+### Connection timeouts
+
+Both timeouts apply to every connection attempt, reconnects included. When
+one expires, the attempt fails: with `auto_reconnect` on, the SDK retries;
+otherwise the tunnel stops with a `disconnected` event and a blocked
+`start()` raises `RuntimeError`. Values are `int` milliseconds from `1` to
+`4294967295`; anything else raises. Set them before `start()`.
+
+| Member                                     | Description                                                                                                       |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `connect_timeout_ms` *(int, milliseconds)* | Limit on reaching the Pinggy server: the TCP connect plus the TLS handshake. Default `30000`.                      |
+| `establish_timeout_ms` *(int, milliseconds)* | Limit on the steps after the connection is up: session setup, authentication and the first forwarding. Default `30000`. |
+
 ### Usage updates
 
 When enabled, the server periodically pushes traffic-usage data via the
@@ -287,16 +301,16 @@ class BaseTunnelHandler:
 
 | Event method                                                            | Fires when                                                                                                          |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `tunnel_established(urls)`                                              | The tunnel and its primary forwarding are up. `urls` is a list of public URLs.                                       |
+| `tunnel_established(urls)`                                              | The tunnel and its primary forwarding are up. `urls` is a list of public URLs. With `auto_reconnect` on, the first connection fires `reconnection_completed()` instead. |
 | `tunnel_failed(msg)`                                                    | The handshake or initial forwarding fails. `msg` describes the failure.                                              |
 | `forwardings_changed(forwarding)`                                       | The set of active forwardings changed (e.g. an additional forwarding was added or removed).                          |
 | `additional_forwarding_succeeded(bind_addr, forward_to, forwarding_type)` | An additional forwarding was accepted by the server.                                                                  |
 | `additional_forwarding_failed(bind_addr, forward_to, forwarding_type, error)` | An additional forwarding was rejected by the server.                                                                  |
-| `disconnected(msg)`                                                     | The server closed the tunnel. `msg` carries the disconnect reason.                                                   |
+| `disconnected(msg)`                                                     | The tunnel ended: the server closed it, `stop()` was called, or it could not be set up (for example a connect or establish timeout, or a refused connection). `msg` carries the reason. |
 | `tunnel_error(error_no, msg, recoverable)`                              | Internal SDK / library error. `recoverable=True` means the SDK will attempt to recover; safe for the app to ignore.   |
 | `will_reconnect(messages)`                                              | Auto-reconnect is enabled and the SDK is about to start retrying.                                                    |
 | `reconnecting(retry_cnt)`                                               | A reconnect attempt is starting. `retry_cnt` is the 1-based attempt number.                                          |
-| `reconnection_completed()`                                              | A new tunnel is established after a reconnect.                                                                       |
+| `reconnection_completed()`                                              | A new tunnel is established after a reconnect. With `auto_reconnect` on, this also fires for the first connection. |
 | `reconnection_failed(retry_cnt)`                                        | All reconnect attempts have been exhausted; this is unrecoverable.                                                  |
 | `usage_update(usages)`                                                  | The server pushed a new usage snapshot. Requires `start_usage_update()`.                                             |
 
