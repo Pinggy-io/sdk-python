@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.1
+
+Targets **libpinggy 0.4.1** (up from 0.4.0).
+
+### Fixes
+
+- **Windows on ARM64**: starting a tunnel crashed the Python process with
+  an access violation inside OpenSSL (libpinggy#92). The OpenSSL in
+  libpinggy 0.4.0 for Windows on ARM was miscompiled; libpinggy 0.4.1 is
+  built with a rebuilt OpenSSL. The library is otherwise the same as
+  0.4.0, so other platforms are unaffected and there are no API changes.
+
 ## 0.4.0
 
 Targets **libpinggy 0.4.0** (up from 0.3.1).
