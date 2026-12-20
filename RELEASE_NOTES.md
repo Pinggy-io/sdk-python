@@ -1,3 +1,16 @@
+# Pinggy SDK 0.4.1
+
+Targets **libpinggy 0.4.1**. Fixes a crash on Windows on ARM64.
+
+## Fixes
+
+- **Windows on ARM64.** Starting a tunnel crashed the Python process with
+  an access violation inside OpenSSL. libpinggy 0.4.1 ships a correctly
+  built OpenSSL. Nothing changes on other platforms, and there are no API
+  changes.
+
+---
+
 # Pinggy SDK 0.4.0
 
 Targets **libpinggy 0.4.0**. Adds connection timeouts and fixes hangs and
